@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>木牛流马步态模拟 - 古代机械工程化平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", "SimHei", sans-serif;
+            background: #1a1a2e;
+            color: #e0d5c1;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+        }
+        .sidebar {
+            width: 340px;
+            min-width: 340px;
+            background: #16213e;
+            padding: 18px;
+            overflow-y: auto;
+            border-right: 2px solid #c9a96e;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .sidebar h1 {
+            font-size: 20px;
+            color: #c9a96e;
+            text-align: center;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #c9a96e;
+            letter-spacing: 4px;
+        }
+        .panel {
+            background: rgba(201, 169, 110, 0.08);
+            border: 1px solid rgba(201, 169, 110, 0.3);
+            border-radius: 8px;
+            padding: 10px;
+        }
+        .panel h2 {
+            font-size: 12px;
+            color: #c9a96e;
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+        }
+        .control-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        .control-row label {
+            font-size: 11px;
+            min-width: 65px;
+        }
+        .control-row input[type="range"] {
+            flex: 1;
+            margin: 0 5px;
+            accent-color: #c9a96e;
+        }
+        .control-row .val {
+            font-size: 10px;
+            color: #c9a96e;
+            min-width: 48px;
+            text-align: right;
+        }
+        .control-row select {
+            flex: 1;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(201,169,110,0.3);
+            color: #e0d5c1;
+            padding: 3px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-family: inherit;
+        }
+        .data-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+        }
+        .data-item {
+            background: rgba(0,0,0,0.3);
+            padding: 3px 5px;
+            border-radius: 4px;
+            font-size: 10px;
+        }
+        .data-item .label {
+            color: #8a7e6b;
+            font-size: 8px;
+        }
+        .data-item .value {
+            color: #c9a96e;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .data-item .value.good { color: #64c864; }
+        .data-item .value.warn { color: #e8a94b; }
+        .data-item .value.bad { color: #ff6b6b; }
+        .btn {
+            padding: 5px 8px;
+            border: 1px solid #c9a96e;
+            background: rgba(201, 169, 110, 0.15);
+            color: #c9a96e;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        .btn:hover { background: rgba(201, 169, 110, 0.3); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-row { display: flex; gap: 5px; flex-wrap: wrap; }
+        .btn.active { background: rgba(201, 169, 110, 0.4); }
+        .btn.primary { background: rgba(201, 169, 110, 0.25); }
+        .saved-list { max-height: 90px; overflow-y: auto; }
+        .saved-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 3px 5px;
+            font-size: 10px;
+            border-bottom: 1px solid rgba(201,169,110,0.15);
+            cursor: pointer;
+        }
+        .saved-item:hover { background: rgba(201,169,110,0.1); }
+        .saved-item .del { color: #a05050; cursor: pointer; margin-left: 6px; }
+        .preset-info {
+            background: rgba(0,0,0,0.2);
+            padding: 6px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            margin-top: 5px;
+            line-height: 1.6;
+        }
+        .preset-info .tag {
+            display: inline-block;
+            padding: 1px 5px;
+            background: rgba(201,169,110,0.2);
+            border-radius: 3px;
+            margin-right: 4px;
+            color: #c9a96e;
+        }
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 3px;
+        }
+        .analysis-item {
+            background: rgba(0,0,0,0.25);
+            padding: 3px;
+            border-radius: 3px;
+            text-align: center;
+            font-size: 9px;
+        }
+        .analysis-item .an-label { color: #8a7e6b; font-size: 8px; }
+        .analysis-item .an-value { color: #c9a96e; font-size: 11px; font-weight: bold; }
+        .main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        canvas { flex: 1; display: block; }
+        .gait-strip {
+            height: 80px;
+            background: #0f0f23;
+            border-top: 1px solid rgba(201,169,110,0.3);
+        }
+        .status-bar {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(22,33,62,0.9);
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(201,169,110,0.3);
+            font-size: 12px;
+        }
+        .stability-indicator {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 6px;
+        }
+        .curve-modal {
+            display: none;
+            position: absolute;
+            top: 40px;
+            right: 10px;
+            width: 420px;
+            background: rgba(22,33,62,0.97);
+            border: 1px solid rgba(201,169,110,0.4);
+            border-radius: 8px;
+            padding: 12px;
+            z-index: 10;
+        }
+        .curve-modal.visible { display: block; }
+        .curve-modal h3 {
+            font-size: 13px;
+            color: #c9a96e;
+            margin-bottom: 8px;
+        }
+        .curve-modal canvas {
+            width: 100%;
+            height: 220px;
+        }
+        .curve-selector {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .curve-selector .btn { font-size: 10px; padding: 3px 7px; }
+        .curve-selector .btn.sel { background: rgba(201,169,110,0.5); }
+        .compare-list {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(201,169,110,0.2);
+        }
+        .compare-list h4 {
+            font-size: 11px;
+            color: #c9a96e;
+            margin-bottom: 4px;
+        }
+        .compare-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            padding: 2px 0;
+        }
+        .compare-item input[type="checkbox"] {
+            accent-color: #c9a96e;
+        }
+        .compare-item .color-swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+            display: inline-block;
+        }
+        .curve-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 4px;
+            margin-top: 6px;
+            font-size: 10px;
+        }
+        .curve-stats .stat { text-align: center; }
+        .curve-stats .stat .sv { color: #c9a96e; font-weight: bold; font-size: 11px; }
+        .curve-stats .stat .sl { color: #8a7e6b; }
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(22,33,62,0.95);
+            border: 1px solid #c9a96e;
+            padding: 10px 20px;
+            border-radius: 6px;
+            color: #c9a96e;
+            font-size: 13px;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .toast.visible { opacity: 1; }
+        .loading {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border: 2px solid rgba(201,169,110,0.3);
+            border-top-color: #c9a96e;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h1>木牛流马</h1>
+
+        <div class="panel">
+            <h2>🏺 古代机械预设</h2>
+            <div class="control-row">
+                <label>机械类型</label>
+                <select id="presetType">
+                    <option value="">全部类型</option>
+                </select>
+            </div>
+            <div class="control-row">
+                <label>选择预设</label>
+                <select id="presetSelect">
+                    <option value="">-- 选择古代机械 --</option>
+                </select>
+            </div>
+            <div class="preset-info" id="presetInfo">
+                <span class="tag">提示</span>选择预设可一键加载古代机械参数
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>⚙ 机构参数</h2>
+            <div class="control-row">
+                <label>曲柄长度</label>
+                <input type="range" id="crankLength" min="15" max="60" value="30">
+                <span class="val" id="crankLengthVal">30mm</span>
+            </div>
+            <div class="control-row">
+                <label>连杆长度</label>
+                <input type="range" id="couplerLength" min="60" max="150" value="90">
+                <span class="val" id="couplerLengthVal">90mm</span>
+            </div>
+            <div class="control-row">
+                <label>摇杆长度</label>
+                <input type="range" id="rockerLength" min="40" max="100" value="65">
+                <span class="val" id="rockerLengthVal">65mm</span>
+            </div>
+            <div class="control-row">
+                <label>机架长度</label>
+                <input type="range" id="frameLength" min="50" max="140" value="80">
+                <span class="val" id="frameLengthVal">80mm</span>
+            </div>
+            <div class="control-row">
+                <label>曲柄转速</label>
+                <input type="range" id="crankSpeed" min="0.5" max="5" value="1.5" step="0.1">
+                <span class="val" id="crankSpeedVal">1.5 rad/s</span>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>⚖ 负载与重心</h2>
+            <div class="control-row">
+                <label>负载质量</label>
+                <input type="range" id="loadKg" min="0" max="200" value="50">
+                <span class="val" id="loadKgVal">50 kg</span>
+            </div>
+            <div class="control-row">
+                <label>重心X偏移</label>
+                <input type="range" id="cogXOffset" min="-20" max="20" value="0" step="1">
+                <span class="val" id="cogXOffsetVal">0 mm</span>
+            </div>
+            <div class="control-row">
+                <label>重心Y偏移</label>
+                <input type="range" id="cogYOffset" min="-30" max="10" value="0" step="1">
+                <span class="val" id="cogYOffsetVal">0 mm</span>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>📊 实时数据</h2>
+            <div class="data-grid">
+                <div class="data-item">
+                    <div class="label">驱动力矩</div>
+                    <div class="value" id="torqueVal">0 N·m</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">稳定性</div>
+                    <div class="value" id="stabilityVal">0%</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">重心高度</div>
+                    <div class="value" id="cogHeightVal">0 mm</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">倾覆角</div>
+                    <div class="value" id="tipAngleVal">0°</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">传动角</div>
+                    <div class="value" id="transAngleVal">0°</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">机械优势</div>
+                    <div class="value" id="mechAdvVal">0</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">步幅</div>
+                    <div class="value" id="strideVal">0 mm</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">运动相位</div>
+                    <div class="value" id="phaseVal">--</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">曲柄角度</div>
+                    <div class="value" id="angleVal">0°</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>▶ 模拟控制</h2>
+            <div class="btn-row">
+                <button class="btn active" id="btnPlay" onclick="togglePlay()">⏸ 暂停</button>
+                <button class="btn" onclick="resetSim()">↺ 重置</button>
+                <button class="btn primary" onclick="saveParams()">💾 存参数</button>
+                <button class="btn primary" onclick="captureSnapshot()">📸 存快照</button>
+                <button class="btn" onclick="toggleCurveViewer()">📈 曲线</button>
+                <button class="btn" onclick="runAnalysis()">📐 分析</button>
+            </div>
+        </div>
+
+        <div class="panel" id="analysisPanel" style="display:none;">
+            <h2>📐 运动分析结果</h2>
+            <div class="analysis-grid" id="analysisGrid">
+                <div class="analysis-item">
+                    <div class="an-label">能效</div>
+                    <div class="an-value" id="anEfficiency">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">平均力矩</div>
+                    <div class="an-value" id="anAvgTorque">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">峰值力矩</div>
+                    <div class="an-value" id="anPeakTorque">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">力矩脉动</div>
+                    <div class="an-value" id="anRipple">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">最小传动角</div>
+                    <div class="an-value" id="anMinTrans">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">死点数量</div>
+                    <div class="an-value" id="anDeadCount">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">死点占比</div>
+                    <div class="an-value" id="anDeadDeg">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">步幅</div>
+                    <div class="an-value" id="anStride">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">步频</div>
+                    <div class="an-value" id="anFreq">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">平均稳定性</div>
+                    <div class="an-value" id="anAvgStab">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">最小稳定性</div>
+                    <div class="an-value" id="anMinStab">--</div>
+                </div>
+                <div class="analysis-item">
+                    <div class="an-label">双支撑占比</div>
+                    <div class="an-value" id="anDoubleRatio">--</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>📋 已保存参数</h2>
+            <div class="saved-list" id="savedList">
+                <div style="font-size:10px;color:#8a7e6b;text-align:center;">加载中...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-area">
+        <canvas id="mainCanvas"></canvas>
+        <canvas id="gaitCanvas" class="gait-strip"></canvas>
+        <div class="status-bar">
+            <span>步态稳定性</span>
+            <span class="stability-indicator" id="stabilityDot"></span>
+        </div>
+        <div class="curve-modal" id="curveModal">
+            <h3>📈 力矩曲线查看器</h3>
+            <div class="curve-selector" id="curveSelector"></div>
+            <canvas id="curveCanvas" width="396" height="220"></canvas>
+            <div class="curve-stats" id="curveStats"></div>
+            <div class="compare-list" id="compareList">
+                <h4>多参数对比 (选中2-5个)</h4>
+                <div id="compareItems"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
